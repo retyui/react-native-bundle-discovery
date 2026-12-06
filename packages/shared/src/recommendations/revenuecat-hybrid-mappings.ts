@@ -2,12 +2,17 @@ import { getPackagesSavings } from "./savings";
 import type { Recommendation } from "./types";
 
 const MAPPINGS_PKG = "@revenuecat/purchases-js-hybrid-mappings";
+const WEB_SDK_PKG = "@revenuecat/purchases-js";
 
 const recommendation: Recommendation = {
   id: "revenuecat-hybrid-mappings",
   title: "Exclude RevenueCat web SDK from native bundles",
   check: (report) => {
-    if (report.transformOptions?.platform === "web") {
+    // The fix is a Metro `resolveRequest`, so it only applies to Metro reports
+    if (
+      report.kind !== "metro" ||
+      report.transformOptions?.platform === "web"
+    ) {
       return null;
     }
 
@@ -17,6 +22,11 @@ const recommendation: Recommendation = {
     const mappingsPkgs = report.packages.filter(
       (pkg) => pkg?.name === MAPPINGS_PKG,
     );
+    // The web SDK is only reachable through the mappings package
+    const webSdkPkgs = report.packages.filter(
+      (pkg) => pkg?.name === WEB_SDK_PKG,
+    );
+    const removedPkgs = [...mappingsPkgs, ...webSdkPkgs];
 
     if (!purchasesPkg || mappingsPkgs.length === 0) {
       return null;
@@ -28,6 +38,7 @@ Native iOS/Android builds use the native module instead, so it can be replaced w
 
 \`\`\`js
 // metro.config.js
+const previousResolveRequest = config.resolver.resolveRequest; // Keep any resolver set earlier in this file
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (
     !context.dev && // Expo Go uses it in development
@@ -36,16 +47,18 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   ) {
     return { type: 'empty' };
   }
-  return context.resolveRequest(context, moduleName, platform);
+  return previousResolveRequest
+    ? previousResolveRequest(context, moduleName, platform)
+    : context.resolveRequest(context, moduleName, platform);
 };
 \`\`\``,
       packages: [
         `${purchasesPkg.name}@${purchasesPkg.version}`,
-        ...mappingsPkgs.map((pkg) => `${pkg.name}@${pkg.version}`),
+        ...removedPkgs.map((pkg) => `${pkg.name}@${pkg.version}`),
       ],
       docsUrl:
         "https://metrobundler.dev/docs/resolution#resolverequest-customresolver",
-      ...getPackagesSavings(report, mappingsPkgs),
+      ...getPackagesSavings(report, removedPkgs),
     };
   },
 };
