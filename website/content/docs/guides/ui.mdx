@@ -13,6 +13,9 @@ npx react-native-bundle-discovery-ui build metro-stats.json [--output <path>]
 
 # Compare with a "before" report (works with both commands, adds the Compare tab)
 npx react-native-bundle-discovery-ui pr-stats.json --compare main-stats.json
+
+# Don't request the npm registry (works with both commands)
+npx react-native-bundle-discovery-ui metro-stats.json --offline
 ```
 
 <OverviewImage className="rounded-lg" />
@@ -20,7 +23,12 @@ npx react-native-bundle-discovery-ui pr-stats.json --compare main-stats.json
 See it in action in the [live demo](https://retyui.github.io/bundle-discovery-demo/) (a static build with `--compare`).
 
 The top bar shows the platform, whether the bundle is a production/minified build (warns about dev or
-unminified bundles), the total size split into your code and `node_modules`, and the report build date.
+unminified bundles), the total size split into your code and `node_modules`, the report build date and
+when the npm data was fetched.
+
+npm data (publish dates, deprecated and outdated packages) is fetched from the registry when the report is opened,
+not when it's built, so an old report shows today's data. It's cached for a day in `~/.cache/react-native-bundle-discovery`.
+A static `build` keeps the npm data of the moment it was built.
 
 ## Tabs
 

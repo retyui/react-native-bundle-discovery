@@ -3,7 +3,6 @@ import { existsSync, writeFileSync } from "node:fs";
 import { parse, resolve } from "node:path";
 import chalk from "chalk";
 import pkg from "../package.json";
-import { keepProcessAlive, withPackagesMetadata } from "./packageMetadata";
 import { bundleDiscoveryRollipopPlugin } from "./rollipop";
 import type {
   BundleReport,
@@ -175,10 +174,9 @@ interface CreateJsonReportParams {
   rootFolder: string;
   silent: boolean;
   options: MetroSerializerOptions | undefined;
-  fetchPackagesMetadata: boolean;
 }
 
-async function createJsonReport({
+function createJsonReport({
   graph,
   entryPoint,
   includeEnvs,
@@ -188,30 +186,20 @@ async function createJsonReport({
   rootFolder,
   silent,
   options,
-  fetchPackagesMetadata,
-}: CreateJsonReportParams): Promise<void> {
+}: CreateJsonReportParams): void {
   const startTime = Date.now();
   const { processModuleFilter = () => true } = options || {};
   const dependencies = Array.from(graph.dependencies.values()).filter(
     processModuleFilter,
   );
 
-  let packages: ReportPackage[] = toPackages([...preModules, ...dependencies]);
+  const packages: ReportPackage[] = toPackages([
+    ...preModules,
+    ...dependencies,
+  ]);
   const modules = preModules
     .map((m) => toModuleStruct(m, includeCode))
     .concat(dependencies.map((m) => toModuleStruct(m, includeCode)));
-
-  if (fetchPackagesMetadata) {
-    packages = await withPackagesMetadata(packages, {
-      onError: (error, pkg) => {
-        if (!silent) {
-          console.warn(
-            `${chalk.yellow(`[${NAME}]`)}: Failed to fetch metadata for ${pkg.name}@${pkg.version}: ${error.message}`,
-          );
-        }
-      },
-    });
-  }
 
   const stats: BundleReport = {
     kind: "metro",
@@ -252,7 +240,7 @@ interface CreateSerializerOptions {
   silent?: boolean;
   /** A list of environment variable names to include in the JSON report. Defaults to `[]`. */
   includeEnvs?: string[];
-  /** Whether to fetch packages metadata (publish date, deprecation, latest version) from the npm registry. Defaults to `true`. */
+  /** @deprecated No-op: npm data (publish date, deprecation, latest version) is fetched by the UI and CLI when they read the report. */
   fetchPackagesMetadata?: boolean;
 }
 
@@ -272,7 +260,6 @@ function createSerializer(
     includeCode = true,
     silent = false,
     includeEnvs = [],
-    fetchPackagesMetadata = true,
   }: CreateSerializerOptions = {} as CreateSerializerOptions,
 ): MetroSerializer {
   const mySerializer = serializer || getDefaultSerializer();
@@ -289,29 +276,30 @@ function createSerializer(
   ): MetroSerializerResult {
     const code = mySerializer(entryPoint, preModules, graph, options);
 
-    // Keeps the Node.js process alive until the report is written
-    // (otherwise it can exit while metadata requests are still pending)
-    const releaseKeepAlive = keepProcessAlive();
-
-    // Graph/modules are read synchronously before the first `await`,
-    // so the report is not affected by later Metro graph mutations
-    createJsonReport({
-      graph,
-      entryPoint,
-      includeEnvs,
-      preModules,
-      includeCode,
-      outputJsonPath:
-        outputJsonPath ??
-        resolve(
-          projectRoot,
-          `metro-stats-${graph.transformOptions.platform}.json`,
-        ),
-      rootFolder: projectRoot,
-      silent,
-      options,
-      fetchPackagesMetadata,
-    }).finally(releaseKeepAlive);
+    // Written synchronously: `expo export:embed` force-exits right after the bundle is written
+    try {
+      createJsonReport({
+        graph,
+        entryPoint,
+        includeEnvs,
+        preModules,
+        includeCode,
+        outputJsonPath:
+          outputJsonPath ??
+          resolve(
+            projectRoot,
+            `metro-stats-${graph.transformOptions.platform}.json`,
+          ),
+        rootFolder: projectRoot,
+        silent,
+        options,
+      });
+    } catch (error) {
+      // A broken report must not break the bundle
+      console.error(
+        `${chalk.yellow(`[${NAME}]`)}: Failed to create JSON report: ${(error as Error).message}`,
+      );
+    }
 
     return code;
   }

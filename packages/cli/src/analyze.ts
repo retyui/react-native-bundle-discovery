@@ -3,7 +3,7 @@ import {
   type RecommendationFinding,
 } from "@react-native-bundle-discovery/shared";
 import chalk from "chalk";
-import { readBuildReport } from "./readReport";
+import { addNpmMetadata, readBuildReport } from "./readReport";
 import { formatBytes } from "./utils";
 
 type AnalyzeFinding = RecommendationFinding;
@@ -60,16 +60,17 @@ function printDefaultFormat(filePath: string, findings: AnalyzeFinding[]) {
   });
 }
 
-export function printAnalyzeReport(
+export async function printAnalyzeReport(
   filePath: string,
-  { format = "default" }: { format?: string } = {},
-): void {
+  { format = "default", offline }: { format?: string; offline?: boolean } = {},
+): Promise<void> {
   const report = readBuildReport(filePath, format);
   if (report?.transformOptions?.dev !== false) {
     throw new Error(
       "Analyze requires a production report generated with --dev false.",
     );
   }
+  await addNpmMetadata(report, filePath, { offline });
   const findings = collectRecommendations(report);
   if (format === "json") {
     console.log(JSON.stringify(findings, null, 2));

@@ -9,10 +9,10 @@ function printHelp() {
   console.log(`react-native-bundle-discovery-ui
 
 Usage:
-  react-native-bundle-discovery-ui <file> [port] [--compare <file>] [--verbose] # <- server can be omitted
-  react-native-bundle-discovery-ui server <file> [port] [--compare <file>] [--verbose]
+  react-native-bundle-discovery-ui <file> [port] [--compare <file>] [--offline] [--verbose] # <- server can be omitted
+  react-native-bundle-discovery-ui server <file> [port] [--compare <file>] [--offline] [--verbose]
 
-  react-native-bundle-discovery-ui build <file> [--compare <file>] [--output <path>] [--clean] [--single-file] [--verbose]
+  react-native-bundle-discovery-ui build <file> [--compare <file>] [--output <path>] [--clean] [--single-file] [--offline] [--verbose]
 
 Commands:
   server <file> [port]  Run a web server to show a Metro bundler stat report
@@ -25,6 +25,8 @@ Options:
   -s, --single-file      Output report build as a single HTML file (default: true)
   -p, --port <port>      Port for server command (same as [port], default: 8079)
   --compare <file>       A "before" report to compare <file> with (adds the Compare tab)
+  --offline              Don't request the npm registry: publish dates, deprecated and outdated
+                         packages come from the local cache only
   -h, --help             Show help
 `);
 }
@@ -61,7 +63,7 @@ function main() {
       s: "single-file",
       p: "port",
     },
-    boolean: ["verbose", "help", "clean", "single-file"],
+    boolean: ["verbose", "help", "clean", "single-file", "offline"],
     string: ["output", "compare"],
     default: {
       clean: true,
@@ -93,7 +95,13 @@ function main() {
       fail(`Invalid port: ${rawPort}`);
     }
 
-    return serve(file, port, Boolean(argv.verbose), argv.compare);
+    return serve(
+      file,
+      port,
+      Boolean(argv.verbose),
+      argv.compare,
+      Boolean(argv.offline),
+    );
   }
 
   if (isBuildCommand) {
@@ -109,6 +117,7 @@ function main() {
       argv["single-file"],
       Boolean(argv.verbose),
       argv.compare,
+      Boolean(argv.offline),
     );
   }
 

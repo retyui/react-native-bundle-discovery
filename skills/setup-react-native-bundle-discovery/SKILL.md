@@ -198,9 +198,6 @@ if (process.env.BUNDLE_ANALYZER) {
   config.serializer.customSerializer = createSerializer({
     projectRoot: __dirname, // ⚠️ In a monorepo, use the monorepo root instead
     serializer: config.serializer.customSerializer,
-    // `expo export:embed` force-exits before the background npm metadata fetch
-    // finishes, so the report would never be written
-    fetchPackagesMetadata: false,
   });
 }
 
@@ -256,10 +253,11 @@ those extra packages if the user asks for them.
   root, not the individual package directory.
 - In Expo projects, always pass Expo's `config.serializer.customSerializer`
   to `createSerializer` as the `serializer` option.
-- In Expo projects, always set `fetchPackagesMetadata: false` —
-  `expo export:embed` force-exits the process
+- In Expo projects with `react-native-bundle-discovery` older than 2.14.0,
+  set `fetchPackagesMetadata: false` — `expo export:embed` force-exits the process
   (https://github.com/expo/expo/blob/b26add4d7d270e3bf3e7b9d4d048c50d60f544de/packages/%40expo/cli/src/utils/exit.ts#L125)
   before the metadata fetch finishes, so the report would never be written.
+  Since 2.14.0 the option is a no-op (npm data is fetched by the UI and CLI), don't add it.
 - If the project already has its own `config.serializer.customSerializer` in
   `metro.config.js`, do not discard it — pass it to `createSerializer` as the
   `serializer` option so it keeps running.

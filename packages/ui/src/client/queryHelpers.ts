@@ -447,6 +447,8 @@ const helpers = {
       sourceSize: totalSize - nodeModulesSize,
       nodeModulesSize,
       date: report.date ?? null,
+      // When the npm data (deprecated, outdated packages) was fetched
+      npmDate: report.packagesMetadataDate ?? null,
     };
   },
   // Everything the "Insights" tab needs, in one pass

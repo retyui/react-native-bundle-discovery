@@ -23,7 +23,6 @@ export default defineConfig({
       // Default options, you can customize them if needed
       filename: 'metro-stats.json', // resolved against the Rollipop `root`
       includeCode: true,
-      fetchPackagesMetadata: true,
       enabled: !!process.env.BUNDLE_ANALYZER,
     }),
   ],

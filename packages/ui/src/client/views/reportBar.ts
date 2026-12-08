@@ -75,12 +75,9 @@ function renderSize(s: Summary) {
     </div>`;
 }
 
-function renderDate(s: Summary) {
-  if (!s.date) return "";
-  const date = new Date(s.date);
-  if (Number.isNaN(date.getTime())) return "";
-  // "Sep 5, 20:08", the year only when it is not the current one
-  const text = date.toLocaleString(undefined, {
+// "Sep 5, 20:08", the year only when it is not the current one
+function formatDate(date: Date) {
+  return date.toLocaleString(undefined, {
     month: "short",
     day: "numeric",
     year:
@@ -88,7 +85,29 @@ function renderDate(s: Summary) {
     hour: "2-digit",
     minute: "2-digit",
   });
-  return `<div class="rb-date" title="${escapeHTML(date.toISOString())}">Built ${escapeHTML(text)}</div>`;
+}
+
+function toDate(value: number | null) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function renderDate(s: Summary) {
+  const built = toDate(s.date);
+  const npm = toDate(s.npmDate);
+  const parts = [];
+  if (built) {
+    parts.push(
+      `<span title="${escapeHTML(built.toISOString())}">Built ${escapeHTML(formatDate(built))}</span>`,
+    );
+  }
+  if (npm) {
+    parts.push(
+      `<span title="${escapeHTML(`Publish dates, deprecated and outdated packages are from the npm registry as of ${npm.toISOString()}`)}">npm data ${escapeHTML(formatDate(npm))}</span>`,
+    );
+  }
+  return parts.length ? `<div class="rb-date">${parts.join(" · ")}</div>` : "";
 }
 
 discovery.view.define("report-bar", (el, _config, data) => {

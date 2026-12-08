@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import chalk from "chalk";
 import pkg from "../package.json";
-import { keepProcessAlive, withPackagesMetadata } from "./packageMetadata";
 import { parseBundle } from "./parseUtils";
 import type {
   CodeInfo,
@@ -101,7 +100,7 @@ interface BundleDiscoveryPluginOptions {
   options?: StatsOptions;
   /** Whether the plugin is enabled. Defaults to `true`. */
   enabled?: boolean;
-  /** Whether to fetch packages metadata (publish date, deprecation, latest version) from the npm registry. Defaults to `true`. */
+  /** @deprecated No-op: npm data (publish date, deprecation, latest version) is fetched by the UI and CLI when they read the report. */
   fetchPackagesMetadata?: boolean;
 }
 
@@ -114,18 +113,15 @@ export class BundleDiscoveryPlugin {
   options: StatsOptions | undefined;
   filename: string;
   enabled: boolean;
-  fetchPackagesMetadata: boolean;
 
   constructor({
     filename,
     options,
     enabled,
-    fetchPackagesMetadata,
   }: BundleDiscoveryPluginOptions = {}) {
     this.options = options;
     this.filename = filename || "metro-stats.json";
     this.enabled = enabled ?? true;
-    this.fetchPackagesMetadata = fetchPackagesMetadata ?? true;
   }
 
   extractSizesFromJsBundle(
@@ -179,35 +175,21 @@ export class BundleDiscoveryPlugin {
         this.filename,
       );
 
-      // Keeps the Node.js process alive until the report is written
-      // (otherwise it can exit while metadata requests are still pending)
-      const releaseKeepAlive = keepProcessAlive();
-
-      this.writeReport(statsJson, outputPath, startTime)
-        .catch((error: Error) => {
-          console.error(
-            `${chalk.yellow(`[${NAME}]`)}: Failed to create JSON report: ${error.message}`,
-          );
-        })
-        .finally(releaseKeepAlive);
+      try {
+        this.writeReport(statsJson, outputPath, startTime);
+      } catch (error) {
+        console.error(
+          `${chalk.yellow(`[${NAME}]`)}: Failed to create JSON report: ${(error as Error).message}`,
+        );
+      }
     });
   }
 
-  async writeReport(
+  writeReport(
     statsJson: WebpackReport,
     outputPath: string,
     startTime: number,
-  ): Promise<void> {
-    if (this.fetchPackagesMetadata) {
-      statsJson.packages = await withPackagesMetadata(statsJson.packages, {
-        onError: (error, pkg) => {
-          console.warn(
-            `${chalk.yellow(`[${NAME}]`)}: Failed to fetch metadata for ${pkg.name}@${pkg.version}: ${error.message}`,
-          );
-        },
-      });
-    }
-
+  ): void {
     fs.writeFileSync(outputPath, JSON.stringify(statsJson, null, 2));
 
     console.log(
