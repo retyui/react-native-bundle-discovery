@@ -9,6 +9,7 @@ import { parseSizeLimit } from "./utils";
 
 interface CliArgs {
   help: boolean;
+  offline: boolean;
   sort: string;
   format: string;
   limit?: string | number;
@@ -24,15 +25,15 @@ function printHelp(): void {
   console.log(`react-native-bundle-discovery-cli
 
 Usage:
-  react-native-bundle-discovery-cli <file> [--format json|default] # <- analyze can be omitted
-  react-native-bundle-discovery-cli analyze <file> [--format json|default]
+  react-native-bundle-discovery-cli <file> [--format json|default] [--offline] # <- analyze can be omitted
+  react-native-bundle-discovery-cli analyze <file> [--format json|default] [--offline]
 
   react-native-bundle-discovery-cli packages <file> [--sort size|name] [--format json|table|default]
 
   react-native-bundle-discovery-cli modules <file> [--limit 50] [--filter <text|/regexp/>] [--sort size|name] [--format json|table|default]
 
   react-native-bundle-discovery-cli compare --before <file> --after <file> [--limit 50] [--format json|markdown|default]
-      [--fail-on-increase <size|%>] [--max-size <size>] [--fail-on new-duplicates,new-deprecated]
+      [--fail-on-increase <size|%>] [--max-size <size>] [--fail-on new-duplicates,new-deprecated] [--offline]
 
 Commands:
   packages <file>       Print package list from a bundler stat report
@@ -47,6 +48,8 @@ Options:
   --format              Output format (packages/modules: json|table|default; analyze: json|default; compare: json|markdown|default)
   --limit               Max number of items to print per list (modules/compare, default: 50, 0 = all)
   --filter              Filter modules by path: plain text (case-insensitive) or /regexp/
+  --offline             analyze/compare: don't request the npm registry, deprecated and outdated
+                        packages come from the local cache only
 
 Compare options:
   --before <file>       Base report (e.g. from the main branch)
@@ -69,7 +72,7 @@ const argv = minimist<CliArgs>(process.argv.slice(2), {
   alias: {
     h: "help",
   },
-  boolean: ["help"],
+  boolean: ["help", "offline"],
   string: [
     "filter",
     "before",
@@ -84,7 +87,7 @@ const argv = minimist<CliArgs>(process.argv.slice(2), {
   },
 });
 
-function main(): void {
+async function main(): Promise<void> {
   const command = argv._[0];
   const isPackagesCommand = command === "packages";
   const isModulesCommand = command === "modules";
@@ -212,12 +215,13 @@ function main(): void {
     }
 
     try {
-      const passed = printCompareReport(before, after, {
+      const passed = await printCompareReport(before, after, {
         format,
         limit,
         failOnIncrease,
         maxSize,
         failOn,
+        offline: argv.offline,
       });
       if (!passed) {
         process.exitCode = 1;
@@ -241,7 +245,7 @@ function main(): void {
     }
 
     try {
-      printAnalyzeReport(file, { format });
+      await printAnalyzeReport(file, { format, offline: argv.offline });
       return;
     } catch (error) {
       fail((error as Error).message);

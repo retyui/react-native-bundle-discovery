@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import chalk from "chalk";
 import pkg from "../package.json";
-import { withPackagesMetadata } from "./packageMetadata";
 import type {
   CodeInfo,
   ReportModule,
@@ -70,7 +69,7 @@ export interface BundleDiscoveryRollipopPluginOptions {
   enabled?: boolean;
   /** Include source and bundled code of each module in the report. Defaults to `true`. */
   includeCode?: boolean;
-  /** Whether to fetch packages metadata (publish date, deprecation, latest version) from the npm registry. Defaults to `true`. */
+  /** @deprecated No-op: npm data (publish date, deprecation, latest version) is fetched by the UI and CLI when they read the report. */
   fetchPackagesMetadata?: boolean;
 }
 
@@ -149,7 +148,6 @@ export function bundleDiscoveryRollipopPlugin({
   filename = "metro-stats.json",
   enabled = true,
   includeCode = true,
-  fetchPackagesMetadata = true,
 }: BundleDiscoveryRollipopPluginOptions = {}) {
   let rootFolder = process.cwd();
   let dev = false;
@@ -268,16 +266,6 @@ export function bundleDiscoveryRollipopPlugin({
         modules,
         packages: getPackages(modules.map((m) => m.path)),
       };
-
-      if (fetchPackagesMetadata) {
-        report.packages = await withPackagesMetadata(report.packages, {
-          onError: (error, pkg) => {
-            console.warn(
-              `${chalk.yellow(`[${NAME}]`)}: Failed to fetch metadata for ${pkg.name}@${pkg.version}: ${error.message}`,
-            );
-          },
-        });
-      }
 
       const outputPath = path.resolve(rootFolder, filename);
       fs.writeFileSync(outputPath, JSON.stringify(report, null, 2));

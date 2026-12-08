@@ -6,14 +6,11 @@ const config = {
   // Used by `yarn dev` only: loads `<repo root>/tmp/metro-stats.json`
   // (and compares it with the `COMPARE=<path>` report when the env var is set)
   data: () => {
-    const { withComparison, withRecommendations } = require(
-      path.resolve(__dirname, "rsdoctor.js"),
-    );
-    const report = withRecommendations(
-      require(path.resolve(__dirname, "../../../tmp/metro-stats.json")),
-    );
-    const before = process.env.COMPARE && path.resolve(process.env.COMPARE);
-    return before ? withComparison(report, require(before), before) : report;
+    const { loadReport } = require(path.resolve(__dirname, "rsdoctor.js"));
+    return loadReport({
+      path: path.resolve(__dirname, "../../../tmp/metro-stats.json"),
+      compare: process.env.COMPARE ? path.resolve(process.env.COMPARE) : null,
+    });
   },
   setup: path.resolve(__dirname, "client/setup.js"),
   view: {

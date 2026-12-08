@@ -6,6 +6,12 @@ export {
 } from "./esbuild";
 export { isRsdoctorReport, isRsdoctorReportPath } from "./isRsdoctorReport";
 export {
+  getDefaultCacheFile,
+  type PackagesMetadataOptions,
+  type PackagesMetadataResult,
+  withPackagesMetadata,
+} from "./npmMetadata";
+export {
   getDuplicateGroupName,
   getPackageGroups,
   LODASH_FAMILY_GROUP,

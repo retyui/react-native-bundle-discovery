@@ -26,19 +26,16 @@ const config = getDefaultConfig(__dirname);
 +  config.serializer.customSerializer = createSerializer({
 +    projectRoot: __dirname, // ⚠️ In a monorepo, use the monorepo root instead
 +    serializer: config.serializer.customSerializer, // keep Expo's serializer
-+    // `expo export:embed` force-exits before the background npm metadata fetch
-+    // finishes, so the report would never be written
-+    fetchPackagesMetadata: false,
 +  });
 +}
 
 module.exports = config;
 ```
 
-<Callout type="warn" title="Why `fetchPackagesMetadata: false`?">
-`expo export:embed` [force-exits the process](https://github.com/expo/expo/blob/b26add4d7d270e3bf3e7b9d4d048c50d60f544de/packages/%40expo/cli/src/utils/exit.ts#L125) right after the bundle is written.
-The npm registry metadata (publish date, deprecation, latest version) is fetched in the background, so the report would never be saved.
-Without it, the deprecated and outdated package recommendations are not available.
+<Callout type="info" title="Using a version older than 2.14.0?">
+Add `fetchPackagesMetadata: false`. `expo export:embed` [force-exits the process](https://github.com/expo/expo/blob/b26add4d7d270e3bf3e7b9d4d048c50d60f544de/packages/%40expo/cli/src/utils/exit.ts#L125) right after the bundle is written,
+and older versions fetched npm data in the background, so the report was never saved.
+Since 2.14.0 the npm data is fetched by the UI and CLI when they open the report.
 </Callout>
 
 See all options in [`createSerializer`](/docs/api/create-serializer).

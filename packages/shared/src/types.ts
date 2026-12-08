@@ -59,4 +59,6 @@ export interface BundleReport {
   envs?: Record<string, string | undefined>;
   packages: ReportPackage[];
   modules: ReportModule[];
+  /** When the oldest npm `metadata` of the packages was fetched. Set by `withPackagesMetadata()` when the report is read, not saved in the file. */
+  packagesMetadataDate?: number | null;
 }

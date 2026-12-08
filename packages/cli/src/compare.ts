@@ -6,7 +6,7 @@ import {
   compareReports,
 } from "@react-native-bundle-discovery/shared";
 import chalk from "chalk";
-import { readBuildReport } from "./readReport";
+import { addNpmMetadata, readBuildReport } from "./readReport";
 import type { ByteLimit, SizeLimit } from "./types";
 import { formatBytes } from "./utils";
 
@@ -740,25 +740,31 @@ function reportToGitHubActions(
 export interface CompareReportOptions extends CheckOptions {
   format?: CompareFormat;
   limit?: number;
+  /** Don't request the npm registry, use only cached npm data */
+  offline?: boolean;
 }
 
 /**
  * @returns `true` when all CI checks passed
  */
-export function printCompareReport(
+export async function printCompareReport(
   beforePath: string,
   afterPath: string,
   options: CompareReportOptions = {},
-): boolean {
+): Promise<boolean> {
   const {
     format = "default",
     limit = 50,
     failOnIncrease,
     maxSize,
     failOn = [],
+    offline,
   } = options;
   const before = readBuildReport(beforePath, format);
   const after = readBuildReport(afterPath, format);
+  // Sequential: the second lookup reuses the cache written by the first one
+  await addNpmMetadata(before, beforePath, { offline });
+  await addNpmMetadata(after, afterPath, { offline });
 
   const comparison = compareReports(before, after);
   const checks = runChecks(comparison, { failOnIncrease, maxSize, failOn });

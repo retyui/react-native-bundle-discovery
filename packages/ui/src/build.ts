@@ -15,6 +15,7 @@ export function buildHtmlPage(
   singleFile: boolean,
   verbose: boolean,
   compareFilePath?: string,
+  offline = false,
 ) {
   if (verbose) {
     console.info(
@@ -85,6 +86,7 @@ module.exports = ${JSON.stringify(
         rsdoctor: isRsdoctorReportPath(fullJsonPath),
         esbuild: isEsbuildMetafilePath(fullJsonPath),
         compare: fullCompareJsonPath,
+        offline,
       })})`,
     )};`,
   );

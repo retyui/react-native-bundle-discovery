@@ -84,7 +84,7 @@ One entry per installed copy: if two versions of a package end up in the bundle,
 | `name`         | `string`                                    | Package name, for example `react-native` or `@babel/runtime`.                               |
 | `absolutePath` | `string`                                    | Absolute path to the package folder inside `node_modules`.                                  |
 | `version`      | `string`                                    | Installed version from the package's `package.json`.                                        |
-| `metadata`     | [`PackageMetadata`](#packagemetadata) `\| null`, optional | Info from the npm registry. Missing when `fetchPackagesMetadata: false`, `null` when the lookup failed. |
+| `metadata`     | [`PackageMetadata`](#packagemetadata) `\| null`, optional | Info from the npm registry. Not saved by the serializer since 2.14.0: the UI and CLI fetch it when they read the report (cached for a day in `~/.cache/react-native-bundle-discovery`). Still used when the registry can't be reached. `null` when the lookup failed. |
 
 ### `PackageMetadata`
 

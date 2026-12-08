@@ -14,6 +14,7 @@ export function serve(
   port: number,
   verbose: boolean,
   compareFilePath?: string,
+  offline = false,
 ) {
   const PORT = process.env.PORT || port;
 
@@ -84,6 +85,7 @@ module.exports = ${JSON.stringify(
         rsdoctor: isRsdoctorReportPath(fullJsonPath),
         esbuild: isEsbuildMetafilePath(fullJsonPath),
         compare: fullCompareJsonPath,
+        offline,
       })})`,
     )};`,
   );
