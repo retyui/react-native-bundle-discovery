@@ -1,5 +1,11 @@
 # react-native-bundle-discovery
 
+## 2.14.0
+
+### Minor Changes
+
+- [#37](https://github.com/retyui/react-native-bundle-discovery/pull/37) [`bdf9012`](https://github.com/retyui/react-native-bundle-discovery/commit/bdf90127de0260f38d489c2fa1ef276abccd71df) Thanks [@retyui](https://github.com/retyui)! - npm data (publish date, deprecation, latest version) is now fetched when a report is opened by the UI (`server`, `build`) and the CLI (`analyze`, `compare`), not when the bundle is built. It's cached for a day in `~/.cache/react-native-bundle-discovery`, so old reports show up-to-date deprecated and outdated packages, and Expo builds (`expo export:embed` force-exits Metro) get this data too. Add `--offline` to use only the cache. The serializer option `fetchPackagesMetadata` is deprecated and does nothing.
+
 ## 2.13.0
 
 No changes in this release.
