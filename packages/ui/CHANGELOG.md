@@ -1,5 +1,15 @@
 # react-native-bundle-discovery-ui
 
+## 2.14.0
+
+### Minor Changes
+
+- [#37](https://github.com/retyui/react-native-bundle-discovery/pull/37) [`bdf9012`](https://github.com/retyui/react-native-bundle-discovery/commit/bdf90127de0260f38d489c2fa1ef276abccd71df) Thanks [@retyui](https://github.com/retyui)! - npm data (publish date, deprecation, latest version) is now fetched when a report is opened by the UI (`server`, `build`) and the CLI (`analyze`, `compare`), not when the bundle is built. It's cached for a day in `~/.cache/react-native-bundle-discovery`, so old reports show up-to-date deprecated and outdated packages, and Expo builds (`expo export:embed` force-exits Metro) get this data too. Add `--offline` to use only the cache. The serializer option `fetchPackagesMetadata` is deprecated and does nothing.
+
+### Patch Changes
+
+- [`84aac33`](https://github.com/retyui/react-native-bundle-discovery/commit/84aac33b010c924105f63d30a1c4c0d9574ba5a5) Thanks [@retyui](https://github.com/retyui)! - Fix the "Exclude RevenueCat web SDK from native bundles" recommendation: keep an existing `resolveRequest` in the suggested `metro.config.js` snippet, and show it only for Metro reports (including rnx-kit esbuild metafiles and older reports without `kind`), not for Re.Pack, Rollipop or rsdoctor reports.
+
 ## 2.13.0
 
 ### Minor Changes
