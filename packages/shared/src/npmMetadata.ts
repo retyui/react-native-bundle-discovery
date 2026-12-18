@@ -13,6 +13,10 @@ const PRUNE_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 const CACHE_FORMAT_VERSION = 1;
 /** After this many failed requests in a row the registry is considered unreachable */
 const MAX_CONSECUTIVE_FAILURES = 3;
+/** How long to wait for another process to finish writing the cache file */
+const LOCK_WAIT_MS = 2_000;
+/** A lock this old was left by a process that crashed while writing */
+const LOCK_STALE_MS = 10_000;
 
 interface Packument {
   "dist-tags"?: Record<string, string>;
@@ -87,6 +91,41 @@ function readCache(cacheFile: string | null): CacheFile {
   }
 }
 
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/** Exclusive lock (`wx` fails when the file exists), so processes don't overwrite each other's entries */
+function acquireLock(lockFile: string): boolean {
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
+    try {
+      fs.closeSync(fs.openSync(lockFile, "wx"));
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+        return false;
+      }
+    }
+    try {
+      if (Date.now() - fs.statSync(lockFile).mtimeMs > LOCK_STALE_MS) {
+        fs.rmSync(lockFile, { force: true });
+        continue;
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        // Removed by its owner in the meantime: try again
+        continue;
+      }
+      return false;
+    }
+    if (Date.now() > deadline) {
+      return false;
+    }
+    sleepSync(20);
+  }
+}
+
 /** Best effort: the cache is only an optimization */
 function writeCache(
   cacheFile: string | null,
@@ -95,8 +134,18 @@ function writeCache(
   if (!cacheFile || Object.keys(updates).length === 0) {
     return;
   }
+  const lockFile = `${cacheFile}.lock`;
   try {
-    // Re-read to keep entries written by other processes in the meantime
+    fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
+    if (!acquireLock(lockFile)) {
+      return;
+    }
+  } catch {
+    // Read-only home folder, etc.
+    return;
+  }
+  try {
+    // Re-read under the lock to keep entries written by other processes
     const { entries } = readCache(cacheFile);
     Object.assign(entries, updates);
     const now = Date.now();
@@ -105,7 +154,6 @@ function writeCache(
         delete entries[key];
       }
     }
-    fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
     // Write + rename, so a parallel reader never sees a half written file
     const tmpFile = `${cacheFile}.${process.pid}.tmp`;
     fs.writeFileSync(
@@ -114,7 +162,13 @@ function writeCache(
     );
     fs.renameSync(tmpFile, cacheFile);
   } catch {
-    // Read-only home folder, etc.
+    // Disk full, etc.
+  } finally {
+    try {
+      fs.rmSync(lockFile, { force: true });
+    } catch {
+      // Removed as stale by another process
+    }
   }
 }
 
