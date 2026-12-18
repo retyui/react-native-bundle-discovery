@@ -243,7 +243,9 @@ export async function withPackagesMetadata(
     }
   }
 
-  await forEachWithConcurrency([...lookups], concurrency, async ([id, pkg]) => {
+  // Lookups skipped while the registry looked unreachable
+  let skipped: { id: string; fallback: CacheEntry | null }[] = [];
+  const lookup = async ([id, pkg]: [string, ReportPackage]) => {
     const key = `${registry}|${id}`;
     const cached = entries[key];
     if (cached && now - cached.fetchedAt < maxAgeMs) {
@@ -263,10 +265,9 @@ export async function withPackagesMetadata(
 
     let summary = summaries.get(pkg.name);
     if (!summary && consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-      // Don't wait for a timeout on every package when the registry is down
-      result.stoppedEarly = true;
-      result.failed++;
-      resolved.set(id, fallback);
+      // Don't wait for a timeout on every package when the registry is down.
+      // Retried below if a request still in flight succeeds.
+      skipped.push({ id, fallback });
       return;
     }
 
@@ -301,7 +302,28 @@ export async function withPackagesMetadata(
       result.firstError ??= error as Error;
       resolved.set(id, fallback);
     }
-  });
+  };
+
+  let pending = [...lookups];
+  for (;;) {
+    skipped = [];
+    await forEachWithConcurrency(pending, concurrency, lookup);
+    if (skipped.length === 0) {
+      break;
+    }
+    if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+      // Still unreachable after all the requests in flight settled
+      result.stoppedEarly = true;
+      for (const { id, fallback } of skipped) {
+        result.failed++;
+        resolved.set(id, fallback);
+      }
+      break;
+    }
+    // The registry answered again: the first retried lookup sends a request, so this ends
+    const retryIds = new Set(skipped.map(({ id }) => id));
+    pending = pending.filter(([id]) => retryIds.has(id));
+  }
 
   writeCache(cacheFile, updates);
 
