@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -8,9 +9,10 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_CONCURRENCY = 8;
 /** `latest` and `deprecated` change over time, so cached entries are refetched after a day */
 const DEFAULT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-/** Entries not used for this long are removed from the cache file */
+/** Entries not used for this long are removed from the cache */
 const PRUNE_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
-const CACHE_FORMAT_VERSION = 1;
+/** Part of the cache folder name */
+const CACHE_FORMAT_VERSION = 2;
 /** After this many failed requests in a row the registry is considered unreachable */
 const MAX_CONSECUTIVE_FAILURES = 3;
 
@@ -35,12 +37,6 @@ interface CacheEntry {
   metadata: PackageMetadata | null;
 }
 
-interface CacheFile {
-  version: number;
-  /** `${registry}|${name}@${version}` -> entry */
-  entries: Record<string, CacheEntry>;
-}
-
 export interface PackagesMetadataOptions {
   registry?: string;
   timeoutMs?: number;
@@ -49,8 +45,8 @@ export interface PackagesMetadataOptions {
   maxAgeMs?: number;
   /** No network requests: only the cache and the metadata already in the report are used */
   offline?: boolean;
-  /** Path of the cache file, `null` disables the disk cache. Defaults to `~/.cache/react-native-bundle-discovery/npm-metadata.json` */
-  cacheFile?: string | null;
+  /** Folder of the cache, `null` disables the disk cache. Defaults to `~/.cache/react-native-bundle-discovery/npm-metadata-v2` */
+  cacheDir?: string | null;
 }
 
 export interface PackagesMetadataResult {
@@ -62,57 +58,67 @@ export interface PackagesMetadataResult {
   stoppedEarly: boolean;
 }
 
-export function getDefaultCacheFile(): string {
+export function getDefaultCacheDir(): string {
   const cacheHome =
     process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache");
   return path.join(
     cacheHome,
     "react-native-bundle-discovery",
-    "npm-metadata.json",
+    `npm-metadata-v${CACHE_FORMAT_VERSION}`,
   );
 }
 
-function readCache(cacheFile: string | null): CacheFile {
-  const empty: CacheFile = { version: CACHE_FORMAT_VERSION, entries: {} };
-  if (!cacheFile) {
-    return empty;
+/**
+ * One file per entry (`${registry}|${name}@${version}`): a process only ever replaces whole
+ * entries, so processes running in parallel can't drop each other's data and no lock is needed.
+ */
+function getEntryFile(cacheDir: string, key: string): string {
+  // Hashed: keys have `/` and `:`, and package names that differ only by case exist
+  const hash = createHash("sha1").update(key).digest("hex");
+  return path.join(cacheDir, `${hash}.json`);
+}
+
+function readEntry(
+  cacheDir: string | null,
+  key: string,
+): CacheEntry | undefined {
+  if (!cacheDir) {
+    return undefined;
   }
   try {
-    const data = JSON.parse(fs.readFileSync(cacheFile, "utf8")) as CacheFile;
-    return data?.version === CACHE_FORMAT_VERSION && data.entries
-      ? data
-      : empty;
+    return JSON.parse(
+      fs.readFileSync(getEntryFile(cacheDir, key), "utf8"),
+    ) as CacheEntry;
   } catch {
-    return empty;
+    return undefined;
   }
 }
 
 /** Best effort: the cache is only an optimization */
-function writeCache(
-  cacheFile: string | null,
+function writeEntries(
+  cacheDir: string | null,
   updates: Record<string, CacheEntry>,
 ): void {
-  if (!cacheFile || Object.keys(updates).length === 0) {
+  if (!cacheDir || Object.keys(updates).length === 0) {
     return;
   }
   try {
-    // Re-read to keep entries written by other processes in the meantime
-    const { entries } = readCache(cacheFile);
-    Object.assign(entries, updates);
+    fs.mkdirSync(cacheDir, { recursive: true });
+    for (const [key, entry] of Object.entries(updates)) {
+      const file = getEntryFile(cacheDir, key);
+      // Write + rename, so a parallel reader never sees a half written file
+      const tmpFile = `${file}.${process.pid}.tmp`;
+      fs.writeFileSync(tmpFile, JSON.stringify(entry));
+      fs.renameSync(tmpFile, file);
+    }
     const now = Date.now();
-    for (const [key, entry] of Object.entries(entries)) {
-      if (now - entry.fetchedAt > PRUNE_AFTER_MS) {
-        delete entries[key];
+    for (const name of fs.readdirSync(cacheDir)) {
+      const file = path.join(cacheDir, name);
+      const stats = fs.statSync(file, { throwIfNoEntry: false });
+      if (stats && now - stats.mtimeMs > PRUNE_AFTER_MS) {
+        fs.rmSync(file, { force: true });
       }
     }
-    fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
-    // Write + rename, so a parallel reader never sees a half written file
-    const tmpFile = `${cacheFile}.${process.pid}.tmp`;
-    fs.writeFileSync(
-      tmpFile,
-      JSON.stringify({ version: CACHE_FORMAT_VERSION, entries }),
-    );
-    fs.renameSync(tmpFile, cacheFile);
   } catch {
     // Read-only home folder, etc.
   }
@@ -212,11 +218,10 @@ export async function withPackagesMetadata(
     concurrency = DEFAULT_CONCURRENCY,
     maxAgeMs = DEFAULT_MAX_AGE_MS,
     offline = false,
-    cacheFile = getDefaultCacheFile(),
+    cacheDir = getDefaultCacheDir(),
   }: PackagesMetadataOptions = {},
 ): Promise<PackagesMetadataResult> {
   const now = Date.now();
-  const { entries } = readCache(cacheFile);
   const updates: Record<string, CacheEntry> = {};
   // name -> one request shared by all versions of the package
   const summaries = new Map<string, Promise<PackageSummary | null>>();
@@ -247,7 +252,7 @@ export async function withPackagesMetadata(
   let skipped: { id: string; fallback: CacheEntry | null }[] = [];
   const lookup = async ([id, pkg]: [string, ReportPackage]) => {
     const key = `${registry}|${id}`;
-    const cached = entries[key];
+    const cached = readEntry(cacheDir, key);
     if (cached && now - cached.fetchedAt < maxAgeMs) {
       resolved.set(id, cached);
       return;
@@ -325,7 +330,7 @@ export async function withPackagesMetadata(
     pending = pending.filter(([id]) => retryIds.has(id));
   }
 
-  writeCache(cacheFile, updates);
+  writeEntries(cacheDir, updates);
 
   let oldest: number | null = null;
   for (const pkg of report.packages) {
