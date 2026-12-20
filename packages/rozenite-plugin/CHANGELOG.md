@@ -1,5 +1,13 @@
 # react-native-bundle-discovery-rozenite-plugin
 
+## 2.14.1
+
+### Patch Changes
+
+- Updated dependencies [[`ed7b137`](https://github.com/retyui/react-native-bundle-discovery/commit/ed7b13751d839320076b20985485b13916fcd0ec), [`19b11f9`](https://github.com/retyui/react-native-bundle-discovery/commit/19b11f9e3a6ceaef60a798e9b95aeeab1d29c81d)]:
+  - react-native-bundle-discovery-ui@2.14.1
+  - react-native-bundle-discovery@2.14.1
+
 ## 2.14.0
 
 ### Patch Changes

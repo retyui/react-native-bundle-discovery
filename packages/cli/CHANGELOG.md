@@ -1,5 +1,13 @@
 # react-native-bundle-discovery-cli
 
+## 2.14.1
+
+### Patch Changes
+
+- [#38](https://github.com/retyui/react-native-bundle-discovery/pull/38) [`ed7b137`](https://github.com/retyui/react-native-bundle-discovery/commit/ed7b13751d839320076b20985485b13916fcd0ec) Thanks [@retyui](https://github.com/retyui)! - npm data cached by one process (e.g. `analyze` and `build` running in parallel) is no longer lost when another process writes the cache at the same time. The cache is now one file per package version in `~/.cache/react-native-bundle-discovery/npm-metadata-v2`, so npm data is fetched once more after the update.
+
+- [#39](https://github.com/retyui/react-native-bundle-discovery/pull/39) [`19b11f9`](https://github.com/retyui/react-native-bundle-discovery/commit/19b11f9e3a6ceaef60a798e9b95aeeab1d29c81d) Thanks [@retyui](https://github.com/retyui)! - Packages skipped after a few failed npm registry requests are fetched again when a request still in flight succeeds, and the "npm registry looks unreachable" hint is only shown when it still is.
+
 ## 2.14.0
 
 ### Minor Changes
