@@ -6,7 +6,7 @@ export {
 } from "./esbuild";
 export { isRsdoctorReport, isRsdoctorReportPath } from "./isRsdoctorReport";
 export {
-  getDefaultCacheFile,
+  getDefaultCacheDir,
   type PackagesMetadataOptions,
   type PackagesMetadataResult,
   withPackagesMetadata,
